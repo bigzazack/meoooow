@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meoooow by zack</title>
+<style>
+/* VOICE   hushed, gallery-at-night: one word, then only the photos
+   IDEA    a scroll-driven film: a wheel of prints you spin by scrolling, then scenes that each move differently
+   PICTURE "meooow" slots away, a giant wheel swings in; below it pairs rise, prints deal, fan, flip, zoom and drift
+   COLOUR  near-black room; all colour comes from the photos and their glow
+   TYPE    one heavy, tightly set word at the start and the end
+   LAYOUT  every print is placed in one 3D space from the scroll position; click any print to inspect it at full resolution */
+:root{color-scheme:dark;--bg:#050505}
+*{box-sizing:border-box;min-width:0}
+html{scroll-snap-type:y proximity;background:var(--bg);overscroll-behavior-x:none}
+html,body{margin:0}
+body{background:var(--bg);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+
+#track{position:relative;pointer-events:none}
+.snap{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start}
+
+.glow{position:fixed;inset:-15%;background-size:cover;background-position:center;filter:blur(80px) saturate(1.6);opacity:0;transition:opacity 1.6s ease;z-index:0;pointer-events:none}
+.glow.on{opacity:.42}
+
+#cards{position:fixed;inset:0;z-index:10;perspective:1600px;perspective-origin:50% 50%;pointer-events:none;overflow:hidden}
+.card{position:absolute;left:0;top:0;border-radius:22px;overflow:hidden;opacity:0;transform-origin:50% 50%;will-change:transform,opacity;box-shadow:0 50px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06);background:#111;outline:none}
+.card img{position:absolute;inset:-7%;width:114%;height:114%;object-fit:cover;will-change:transform}
+.gl .card{box-shadow:none;background:transparent}
+.gl .card img{display:none}
+
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+.grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.title{position:fixed;inset:0;z-index:35;display:grid;place-items:center;margin:0;pointer-events:none;color:#f3ede4;font:800 clamp(72px,17vw,300px)/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.title .w{display:flex;letter-spacing:-.07em;transition:letter-spacing 1.4s cubic-bezier(.16,1,.3,1)}
+.title .l{display:block;overflow:hidden;padding:.04em .035em .12em}
+.title .l>span{display:block;transform:translateY(112%);transition:transform 1.05s cubic-bezier(.16,1,.3,1) calc(var(--i) * 75ms)}
+.title.show .l>span{transform:none}
+.title.gone .w{letter-spacing:.02em}
+.title.gone .l>span{transform:translateY(-118%) rotate(var(--r));transition:transform .75s cubic-bezier(.7,0,.84,0) calc(var(--i) * 48ms)}
+.title .stack{display:flex;flex-direction:column;align-items:center}
+.title .by{display:block;overflow:hidden;margin-top:-.02em;font-size:clamp(16px,1.9vw,30px);font-weight:600;letter-spacing:.3em;text-indent:.3em;text-transform:lowercase;color:rgba(243,237,228,.72)}
+.title .by>span{display:block;padding:.1em 0 .25em;transform:translateY(110%);transition:transform 1s cubic-bezier(.16,1,.3,1) .62s}
+.title.show .by>span{transform:none}
+.title.gone .by>span{transform:translateY(-110%);transition:transform .6s cubic-bezier(.7,0,.84,0) 0s}
+
+/* the two names under the opening pair */
+.name{position:fixed;left:0;top:0;z-index:32;pointer-events:none;color:#f3ede4;font:700 clamp(18px,2.1vw,34px)/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;padding:.08em .1em .2em;opacity:0;will-change:transform,opacity}
+.name>span{display:block;transform:translateY(115%);transition:transform .9s cubic-bezier(.16,1,.3,1)}
+.name.on>span{transform:none}
+.calm .name{display:none}
+
+.viewer{position:fixed;inset:0;z-index:40;background:rgba(5,5,5,0);transition:background .7s cubic-bezier(.16,1,.3,1);pointer-events:none;touch-action:none;overflow:hidden}
+.viewer.open{background:rgba(5,5,5,.96);pointer-events:auto}
+.viewer.open.zoom{cursor:zoom-out}
+.viewer.open .vimg{cursor:zoom-in}
+.vimg{position:absolute;left:0;top:0;transform-origin:50% 50%;border-radius:22px;visibility:hidden;image-rendering:high-quality}
+.viewer.open .vimg,.viewer.closing .vimg{visibility:visible}
+
+/* reduced motion: a quiet column of prints, no scroll choreography */
+.calm{scroll-snap-type:none}
+.calm .title{position:relative;height:70svh}
+.calm .title .l>span{transform:none;transition:none}
+.calm #track,.calm #stage{display:none}
+.calm #cards{position:static;display:grid;justify-items:center;gap:8svh;padding:0 0 12svh;perspective:none;overflow:visible;pointer-events:auto}
+.calm .card{position:relative;opacity:1;cursor:zoom-in;height:min(88svh,calc(90vw / var(--ar)));aspect-ratio:var(--ar)}
+.calm .card img{inset:0;width:100%;height:100%}
+.calm .card:focus-visible{box-shadow:0 0 0 2px #fff}
+.calm .glow.on{opacity:.3}
+</style>
+</head>
+<body>
+<h1 class="title" id="title" aria-label="meoooow by zack"><span class="stack" aria-hidden="true"><span class="w"></span><span class="by"><span>by zack</span></span></span></h1>
+<div class="name" id="n0" aria-hidden="true"><span></span></div>
+<div class="name" id="n1" aria-hidden="true"><span></span></div>
+<div class="glow" id="g0" aria-hidden="true"></div>
+<div class="glow" id="g1" aria-hidden="true"></div>
+<div id="track" aria-hidden="true"></div>
+<main id="cards" aria-label="Photos of Xiao Huang and Xiao Hei"></main>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Photo at full resolution"><img class="vimg" id="vimg" alt=""></div>
+<div class="grain" aria-hidden="true"></div>
+<script>
+{
+const NAMES = { huang: 'Xiao Huang', hei: 'Xiao Hei', both: 'Xiao Huang and Xiao Hei' };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const title = $('title'), track = $('track'), deck = $('cards'), viewer = $('viewer'), vimg = $('vimg');
+const glows = [$('g0'), $('g1')];
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const expo = t => t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(2, -10 * t);
+const inout = t => { t = clamp(t, 0, 1); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const ein = t => { t = clamp(t, 0, 1); return t * t; };
+const RAD = Math.PI / 180;
+const D = 1600;
+const okPath = s => typeof s === 'string' && /^photos\/[\w.-]+\.jpg$/.test(s);
+const fit = (ar, mw, mh) => { const w = Math.min(mw, mh * ar); return [w, w / ar]; };
+let W = innerWidth, H = innerHeight;
+
+/* the word */
+const WORD = 'meoooow', TILT = [-9, 7, -5, 11, -6, -8, 9];
+title.querySelector('.w').innerHTML = [...WORD].map((ch, i) => `<span class="l"><span style="--i:${i};--r:${TILT[i]}deg">${ch}</span></span>`).join('');
+
+if (reduce) document.documentElement.classList.add('calm');
+
+/* ---------- WebGL: draws every print so the cursor can bend it ---------- */
+const G = reduce ? null : (() => { try { return makeGL($('stage')); } catch (e) { return null; } })();
+if (G) document.body.classList.add('gl');
+
+function makeGL(cv) {
+  const opts = { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false };
+  let gl = cv.getContext('webgl2', opts);
+  const gl2 = !!gl;
+  if (!gl) gl = cv.getContext('webgl', opts);
+  if (!gl) return null;
+  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) return null;
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+  /* same as the CSS: translate3d(center) rotateY rotateX rotateZ scale, under a 1600px perspective at the viewport centre */
+  const VS = `attribute vec2 aPos; uniform vec2 uScreen, uSize; uniform vec3 uC, uR; uniform float uScale, uP; varying vec2 vLocal;
+    void main(){ vLocal = vec2(aPos.x*.5+.5, .5-aPos.y*.5);
+      vec3 p = vec3((vLocal-.5)*uSize*uScale, 0.);
+      float c = cos(uR.z), s = sin(uR.z);
+      p.xy = vec2(p.x*c - p.y*s, p.x*s + p.y*c);
+      c = cos(uR.x); s = sin(uR.x);
+      p.yz = vec2(p.y*c - p.z*s, p.y*s + p.z*c);
+      c = cos(uR.y); s = sin(uR.y);
+      p.xz = vec2(p.x*c + p.z*s, -p.x*s + p.z*c);
+      p += uC;
+      float w = (uP - p.z)/uP;
+      vec2 O = uScreen*.5;
+      vec2 n = O*w + p.xy - O;
+      gl_Position = vec4(n.x/uScreen.x*2. - w, -(n.y/uScreen.y*2. - w), 0., w); }`;
+  const FS = `uniform sampler2D uImg; uniform vec2 uSize, uIO, uM, uDrag; uniform float uS, uZ, uRad, uAlpha, uBright, uH; varying vec2 vLocal;
+    vec2 iuv(vec2 l){ return ((l-uIO)/uS-.5)/uZ+.5; }
+    float box(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+    void main(){
+      vec2 px = vLocal*uSize;
+      float R = .27*min(uSize.x, uSize.y);
+      vec2 d = (vLocal-uM)*uSize;
+      float fall = exp(-dot(d,d)/(R*R))*uH;
+      vec2 drag = clamp(uDrag, -.07, .07);
+      vec2 l = uM + (vLocal-uM)*(1.-.2*fall);
+      l -= drag*fall*1.15;
+      vec2 ca = drag*fall*.45 + (l-uM)*.02*fall;
+      vec3 c = vec3(texture2D(uImg, iuv(l-ca)).r, texture2D(uImg, iuv(l)).g, texture2D(uImg, iuv(l+ca)).b)*uBright;
+      c += uH*.16*exp(-dot(d,d)/(R*R*2.4))*(1.-c);
+      float m = clamp(.5-box(px-uSize*.5, uSize*.5, uRad), 0., 1.)*uAlpha;
+      gl_FragColor = vec4(c*m, m);
+    }`;
+
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + FS]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(0);
+  gl.clearColor(0, 0, 0, 0);
+
+  const DPR = Math.min(devicePixelRatio || 1, 2);
+  function size() { cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR); }
+  size(); addEventListener('resize', size);
+
+  function begin() {
+    gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(p);
+    gl.uniform2f(u.uScreen, W, H); gl.uniform1f(u.uP, D); gl.uniform1f(u.uS, 1.14); gl.uniform1i(u.uImg, 0);
+  }
+  function card(tex, s, c, alpha) {
+    gl.uniform3f(u.uC, s.x, s.y, s.z); gl.uniform2f(u.uSize, s.w, s.h);
+    gl.uniform3f(u.uR, s.rx * RAD, s.ry * RAD, s.rz * RAD); gl.uniform1f(u.uScale, s.s);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform2f(u.uM, c.cu, c.cv); gl.uniform2f(u.uDrag, c.mu - c.cu, c.mv - c.cv); gl.uniform1f(u.uH, c.h);
+    gl.uniform2f(u.uIO, -.07 + s.px * .0684, -.07 + s.py * .0684); gl.uniform1f(u.uZ, s.k);
+    gl.uniform1f(u.uRad, s.rad); gl.uniform1f(u.uAlpha, alpha); gl.uniform1f(u.uBright, s.b);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function texture(img) {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    if (gl2) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    return t;
+  }
+  return { begin, card, texture, drop: t => gl.deleteTexture(t) };
+}
+
+/* ---------- 3D helpers shared by drawing, picking and the viewer ---------- */
+function rotv(x, y, z, s) {
+  let c = Math.cos(s.rz * RAD), n = Math.sin(s.rz * RAD);
+  [x, y] = [x * c - y * n, x * n + y * c];
+  c = Math.cos(s.rx * RAD); n = Math.sin(s.rx * RAD);
+  [y, z] = [y * c - z * n, y * n + z * c];
+  c = Math.cos(s.ry * RAD); n = Math.sin(s.ry * RAD);
+  [x, z] = [x * c + z * n, -x * n + z * c];
+  return [x, y, z];
+}
+/* where the pointer ray meets a print's plane, in the print's own 0..1 coordinates */
+function pick(s, mx, my) {
+  const a = rotv(s.s, 0, 0, s), b = rotv(0, s.s, 0, s);
+  const d = [-(mx - W / 2), -(my - H / 2), D];
+  const B = [W / 2 - s.x, H / 2 - s.y, D - s.z];
+  const cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const bc = cr(b, d), det = dot(a, bc);
+  if (Math.abs(det) < 1e-6) return null;
+  return [dot(B, bc) / det / s.w + .5, dot(a, cr(B, d)) / det / s.h + .5];
+}
+
+/* ---------- the photos ---------- */
+let cards = [], scenes = [], TEND = 1;
+const SW = .5; // viewport heights of scroll per wheel step
+const fresh = () => ({ vis: false, x: 0, y: 0, z: 0, w: 1, h: 1, rx: 0, ry: 0, rz: 0, s: 1, a: 1, rad: 22, b: 1, k: 1, px: 0, py: 0, ord: 0 });
+
+function build(photos) {
+  cards = photos.map((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Open photo of ' + NAMES[p.cat] + ' at full resolution');
+    el.style.setProperty('--ar', (p.w / p.h).toFixed(5));
+    if (!G) {
+      const img = document.createElement('img');
+      img.alt = NAMES[p.cat];
+      img.decoding = 'async';
+      img.loading = i < 4 ? 'eager' : 'lazy';
+      img.sizes = reduce ? 'min(90vw, 70svh)' : '50vw';
+      img.srcset = `${p.mid} 2560w, ${p.src} ${p.w}w`;
+      img.src = p.mid;
+      el.append(img);
+    }
+    deck.append(el);
+    const c = { i, p, el, img: el.firstChild, ar: p.w / p.h, st: fresh(), h: 0, tx: 0, ty: 0, mu: .5, mv: .5, cu: .5, cv: .5,
+      tex: null, loading: false, texAt: 0, focusT: 0, win: [0, 0], dw: 0, dh: 0 };
+    el.addEventListener('click', () => { if (reduce) openViewer(i); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(i); } });
+    el.addEventListener('focus', () => { if (!reduce && !V.open) scrollTo({ top: c.focusT * H, behavior: 'smooth' }); });
+    return c;
+  });
+  if (!reduce) plan();
+}
+
+/* the film: a wheel, then scenes that each move differently; the last scene takes whatever photos are left */
+function plan() {
+  scenes = [];
+  const huang = cards.find(c => c.p.intro && c.p.cat === 'huang'), hei = cards.find(c => c.p.intro && c.p.cat === 'hei');
+  const meet = huang && hei ? [huang.i, hei.i] : [];
+  const rest = cards.map(c => c.i).filter(i => !meet.includes(i));
+  let s = 0;
+  const add = (type, ids, dur, gap) => {
+    const sc = { type, ids, s, dur, idx: scenes.length };
+    scenes.push(sc);
+    s += dur + gap;
+    return sc;
+  };
+  const take = m => rest.splice(0, m);
+  if (meet.length) add('meet', meet, 0, .9);
+  const nW = Math.min(9, rest.length);
+  add('wheel', take(nW), (nW - 1) * SW, 1.0);
+  const SEQ = [['rise', 2, 0, 1.15], ['zoom', 1, .5, 1.25], ['deal', 2, 0, 1.2], ['fan', 5, 2.6, .9], ['flip', 2, 0, 1.2], ['zoom', 1, .5, 1.25], ['zoom', 1, .5, 1.25]];
+  for (const [type, m, dur, gap] of SEQ) {
+    if (rest.length < m) break;
+    add(type, take(m), type === 'fan' ? .85 + (m - 1) * .3 + .55 : dur, gap);
+  }
+  if (rest.length) { const m = rest.length; add('drift', take(m), (m - 1) * .58, 0); }
+  const lastSc = scenes[scenes.length - 1];
+  TEND = lastSc.s + lastSc.dur + 1.2;
+  if (lastSc.type === 'drift') TEND = lastSc.s + Math.max(...lastSc.ids.map((_, j) => (1.1 + j * .58) / driftSlot(j).sp)) - .15;
+
+  for (const sc of scenes) sc.ids.forEach((id, j) => {
+    const c = cards[id];
+    c.win = [sc.s - 1.3, sc.s + sc.dur + 1.3];
+    c.focusT = sc.type === 'wheel' ? sc.s + j * SW : sc.type === 'fan' ? sc.s + .6 : sc.type === 'drift' ? sc.s + j * .58 / driftSlot(j).sp : sc.s;
+  });
+  layoutTrack();
+}
+
+function layoutTrack() {
+  track.style.height = (TEND * H + H) + 'px';
+  const stops = [];
+  for (const sc of scenes) {
+    if (sc.type === 'wheel') sc.ids.forEach((_, j) => stops.push(sc.s + j * SW));
+    else if (sc.type === 'fan') stops.push(sc.s + .6);
+    else if (sc.type !== 'drift') stops.push(sc.s);
+  }
+  track.innerHTML = stops.map(t => `<i class="snap" style="top:${(t * H).toFixed(1)}px"></i>`).join('');
+}
+
+/* ---------- scenes: each sets where its prints are for scroll position t (in viewport heights) ---------- */
+let INTRO = 0;
+const narrow = () => W / H < .85;
+
+function put(id, o) { const s = cards[id].st; Object.assign(s, fresh(), o, { vis: true }); return s; }
+
+const SCENES = {
+  /* the introduction: the two of them side by side, tipped toward each other, each with a name */
+  meet(sc, t) {
+    const u = t - sc.s;
+    if (u > 1.2) return;
+    const nar = narrow(), now = performance.now();
+    const [w, h] = fit(cards[sc.ids[0]].ar, W * (nar ? .56 : .34), H * (nar ? .34 : .6));
+    const spots = nar
+      ? [{ x: W * .38, y: H * .27, rz: -6 }, { x: W * .62, y: H * .69, rz: 4 }]
+      : [{ x: W / 2 - w * .47, y: H * .47, rz: -7 }, { x: W / 2 + w * .47, y: H * .5, rz: 4 }];
+    const out = inout(u / 1.0);
+    sc.ids.forEach((id, k) => {
+      const q = spots[k], dir = k ? 1 : -1;
+      const ek = intro.gone ? expo((now - intro.gone - 350 - k * 170) / 1700) : 0;
+      put(id, {
+        x: q.x + dir * out * W * .62 + dir * (1 - ek) * W * .04, y: q.y + (1 - ek) * H * .95 - out * H * .2, z: out * 60,
+        w, h, rz: q.rz + (1 - ek) * dir * 16 + dir * out * 22, rx: (1 - ek) * 18, ry: dir * out * 16,
+        b: .55 + .45 * ek, px: dir * out, a: smooth(ek * 2.5) * (1 - smooth((out - .6) / .4)), ord: sc.idx * 100 + k
+      });
+    });
+  },
+
+  wheel(sc, t) {
+    const n = sc.ids.length;
+    const nar = narrow();
+    const [cw, ch] = fit(cards[sc.ids[0]].ar, W * (nar ? .62 : .74), H * (nar ? .5 : .64));
+    const R = nar ? W * 2.6 : Math.max(H, W * .7) * 2.1;
+    const step = cw * 1.14 / R;
+    const u = t - sc.s;
+    if (u < -1.1) return;
+    const wi = sc.s > 0 ? 1 - inout(-u) : INTRO;
+    const e = clamp((u - sc.dur) / 1.1, 0, 1);
+    const pos = clamp(u, 0, sc.dur) / SW + inout(e) * 2.4 - (1 - wi) * 4.5;
+    const cy = H / 2 + R + ein(e) * H * .6 + (1 - wi) * H * .25;
+    sc.ids.forEach((id, j) => {
+      const d = j - pos, ad = Math.abs(d), phi = d * step;
+      if (Math.abs(phi) > 1.1 || e >= 1) return;
+      const [w, h] = fit(cards[id].ar, cw, ch);
+      put(id, {
+        x: W / 2 + R * Math.sin(phi), y: cy - R * Math.cos(phi), z: -Math.min(ad, 3) * 70,
+        w, h, rz: phi / RAD, ry: clamp(-d * 9, -26, 26), s: 1 - .07 * Math.min(ad, 2),
+        b: 1 - .42 * smooth(ad / 1.6), px: clamp(-d * .8, -1, 1),
+        a: smooth(wi * 1.6 - ad * .12) * (1 - smooth((e - .45) / .55)), ord: sc.idx * 100 + 50 - ad * 10
+      });
+    });
+  },
+
+  rise(sc, t) {
+    const u = t - sc.s;
+    if (Math.abs(u) > 1.3) return;
+    const P = pairSpots(sc);
+    sc.ids.forEach((id, k) => {
+      const sp = k ? 1.35 : 1, q = P[k];
+      put(id, {
+        x: q.x, y: q.y - u * H * sp, w: q.w, h: q.h,
+        rx: clamp(-u * 14 * sp, -24, 24), rz: k ? u * 7 : -u * 5, s: 1 - .08 * Math.abs(u),
+        b: 1 - .38 * smooth(Math.abs(u * sp)), py: clamp(u * sp, -1, 1), ord: sc.idx * 100 + k
+      });
+    });
+  },
+
+  deal(sc, t) {
+    const u = t - sc.s;
+    if (Math.abs(u) > 1.3) return;
+    const P = pairSpots(sc);
+    const rise = Math.max(0, -u) * H * 1.05;
+    const spread = inout((u + .75) / .65);
+    const out = inout((u - .12) / .95);
+    sc.ids.forEach((id, k) => {
+      const q = P[k], dir = k ? 1 : -1;
+      put(id, {
+        x: lerp(W / 2 + dir * 14, q.x, spread) + dir * out * W * .72, y: lerp(H / 2, q.y, spread) + rise - out * H * .1,
+        w: q.w, h: q.h, z: out * 80, rz: lerp(k ? 7 : -5, 0, spread) + dir * out * 24, ry: dir * out * 18,
+        b: 1 - .3 * Math.max(Math.min(1, -u), out), px: dir * out,
+        a: 1 - smooth((out - .72) / .28), ord: sc.idx * 100 + k
+      });
+    });
+  },
+
+  flip(sc, t) {
+    const u = t - sc.s;
+    if (Math.abs(u) > 1.3) return;
+    const P = pairSpots(sc);
+    sc.ids.forEach((id, k) => {
+      const q = P[k], o = k * .18;
+      const ry = 90 * inout((-.25 + o - u) / .6) - 90 * inout((u - .15 - o) / .6);
+      if (Math.abs(ry) > 89) return;
+      put(id, {
+        x: q.x, y: q.y - u * H * .4, z: -Math.abs(ry) * 2.5, w: q.w, h: q.h, ry,
+        b: 1 - .55 * Math.abs(ry) / 90, px: -ry / 90, ord: sc.idx * 100 + k
+      });
+    });
+  },
+
+  zoom(sc, t) {
+    const u = t - sc.s, id = sc.ids[0], c = cards[id];
+    if (u < -1.2 || u > sc.dur + 1.2) return;
+    const nar = narrow();
+    const [fw, fh] = fit(c.ar, W * .3, H * .42);
+    const [bw, bh] = fit(c.ar, W * (nar ? .84 : .7), H * (nar ? .66 : .8));
+    const g = inout((u + 1.1) / 1.1);
+    const hp = clamp(u / sc.dur, 0, 1);
+    const e = ein((u - sc.dur) / 1.15);
+    const w = lerp(fw, bw, g), h = lerp(fh, bh, g);
+    put(id, {
+      x: W / 2, y: H / 2 + (1 - g) * (H / 2 + fh * .55) - hp * H * .04 - e * (h / 2 + H / 2 + H * .1), w, h,
+      rx: (1 - g) * 14 - e * 8, rz: (1 - g) * -4, k: lerp(1.3, 1.08, g) - hp * .08,
+      b: lerp(.6, 1, g) - .45 * e, s: 1 - .06 * e, py: -hp * .6, ord: sc.idx * 100
+    });
+  },
+
+  fan(sc, t) {
+    const u = t - sc.s;
+    if (u < -1.25 || u > sc.dur + .05) return;
+    const m = sc.ids.length, mid = (m - 1) / 2, nar = narrow();
+    const [w, h] = fit(cards[sc.ids[0]].ar, W * (nar ? .44 : .34), H * (nar ? .38 : .56));
+    const rise = Math.max(0, -u) * H * 1.1;
+    const o = inout(u / .6);
+    const piv = h * 1.7;
+    sc.ids.forEach((id, j) => {
+      const rel = j - mid, k = m - 1 - j, dir = k % 2 ? 1 : -1;
+      const phi = (rel * (nar ? 6 : 10) * o + (1 - o) * (j % 2 ? 2.5 : -2) * (1 + rel * .3)) * RAD;
+      const dl = clamp((u - (.85 + k * .3)) / .55, 0, 1), dd = dl * dl;
+      if (dl >= 1) return;
+      put(id, {
+        x: W / 2 + piv * Math.sin(phi) + dir * dd * W * .85,
+        y: H / 2 + h * .1 + piv * (1 - Math.cos(phi)) + rise - dd * H * .28,
+        z: j * 2 + dd * 140, w, h, rz: phi / RAD + dir * dd * 42, ry: -dir * dd * 22,
+        b: .72 + .28 * o - (k ? .12 : 0) * (1 - dl), px: rel * .2 * o,
+        a: 1 - smooth((dl - .75) / .25), ord: sc.idx * 100 + j
+      });
+    });
+  },
+
+  drift(sc, t) {
+    const u = t - sc.s;
+    if (u < -1.3) return;
+    const nar = narrow();
+    sc.ids.forEach((id, j) => {
+      const q = driftSlot(j), c = cards[id];
+      const [w, h] = fit(c.ar, W * (nar ? .66 : .42), H * q.sf);
+      const y = H * (.5 + j * .58) - u * H * q.sp;
+      if (y < -h || y > H + h) return;
+      const r = (y - H / 2) / H;
+      put(id, {
+        x: W * (nar ? lerp(.5, q.x, .45) : q.x), y, z: q.z, w, h,
+        rx: -r * 16, rz: q.r + r * 5 * Math.sign(q.r), py: clamp(r, -1, 1),
+        b: 1 - .38 * smooth(Math.abs(r) / .7), ord: sc.idx * 100 + q.z / 10
+      });
+    });
+  }
+};
+
+function pairSpots(sc) {
+  const ar = cards[sc.ids[0]].ar;
+  if (narrow()) {
+    const [w, h] = fit(ar, W * .6, H * .4);
+    return [{ x: W * .37, y: H * .31, w, h }, { x: W * .63, y: H * .69, w, h }];
+  }
+  const [w, h] = fit(ar, W * .38, H * .72), g = W * .035;
+  return [{ x: W / 2 - w / 2 - g / 2, y: H / 2, w, h }, { x: W / 2 + w / 2 + g / 2, y: H / 2, w, h }];
+}
+function driftSlot(j) {
+  const X = [.3, .7, .42, .66, .34, .6], S = [.62, .5, .56, .48, .6, .52], Z = [-60, 120, -220, 60, -140, 160], R = [-4, 3, -2, 5, -3, 2];
+  const i = j % 6;
+  return { x: X[i], sf: S[i], z: Z[i], r: R[i], sp: 1 + Z[i] / 900 };
+}
+
+/* ---------- names: sit under the opening pair and follow it ---------- */
+const nameEls = [$('n0'), $('n1')];
+function placeNames(t) {
+  const sc = scenes[0];
+  if (!sc || sc.type !== 'meet') return;
+  sc.ids.forEach((id, k) => {
+    const el = nameEls[k], c = cards[id], s = c.st;
+    if (!el.dataset.set) { el.firstChild.textContent = c.p.cat === 'huang' ? 'xiao huang' : 'xiao hei'; el.dataset.set = 1; }
+    const show = s.vis && s.a > .9 && t < .35;
+    if (el.classList.contains('on') !== show) el.classList.toggle('on', show);
+    if (!s.vis) { el.style.opacity = '0'; return; }
+    const [dx, dy, dz] = rotv(0, s.h / 2 + Math.max(20, H * .035), 0, s);
+    const f = D / (D - (s.z + dz));
+    const x = W / 2 + (s.x + dx * s.s - W / 2) * f, y = H / 2 + (s.y + dy * s.s - H / 2) * f;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0) rotate(${(s.rz * .6).toFixed(2)}deg)`;
+    el.style.opacity = (1 - smooth(t / .5)).toFixed(3);
+  });
+}
+
+/* ---------- pointer: hover bends and tilts the print under it; click opens it ---------- */
+const ptr = { x: -1, y: -1, mouse: false };
+let hovered = null, focused = null;
+addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.mouse = e.pointerType === 'mouse'; });
+document.addEventListener('pointerleave', () => { ptr.x = -1; });
+addEventListener('blur', () => { ptr.x = -1; });
+
+function cardAt(x, y) {
+  let best = null, bo = -Infinity;
+  for (const c of cards) {
+    const s = c.st;
+    if (!s.vis || s.a < .35 || (V.open || V.closing) && c.i === V.i) continue;
+    if (G && !c.tex) continue;
+    const uv = pick(s, x, y);
+    if (!uv || uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue;
+    if (s.ord > bo) { bo = s.ord; best = { c, uv }; }
+  }
+  return best;
+}
+addEventListener('click', e => {
+  if (reduce || V.open || V.closing || !intro.done) return;
+  if (e.target.closest && e.target.closest('.viewer')) return;
+  const hit = cardAt(e.clientX, e.clientY);
+  if (hit) openViewer(hit.c.i);
+});
+deck.addEventListener('focusin', e => { focused = cards.find(c => c.el === e.target) || null; });
+deck.addEventListener('focusout', () => { focused = null; });
+
+/* sideways trackpad swipes spin the wheel too */
+addEventListener('wheel', e => {
+  if (reduce || V.open) return;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2) scrollBy(0, e.deltaX);
+  intro.dismiss();
+}, { passive: true });
+
+/* ---------- intro: the word slots in, then away, and the wheel swings in ---------- */
+const intro = { at: 0, gone: 0, done: false, back: false,
+  dismiss() {
+    if (this.gone || performance.now() - this.at < 500) return;
+    this.gone = performance.now();
+    title.classList.remove('show'); title.classList.add('gone');
+    setTimeout(() => { this.done = true; }, 600);
+  }
+};
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => intro.dismiss(), { passive: true });
+
+/* ---------- textures ---------- */
+function wantTex(c) {
+  if (c.tex || c.loading) return;
+  c.loading = true;
+  const im = new Image();
+  im.decoding = 'async';
+  im.src = c.p.mid;
+  im.decode().then(() => { c.tex = G.texture(im); c.texAt = performance.now(); }).catch(() => {}).finally(() => { c.loading = false; });
+}
+function dropTex(c) { if (c.tex) { G.drop(c.tex); c.tex = null; } }
+
+/* ---------- viewer: print flies to full screen, click to inspect at native resolution ---------- */
+const V = { K: 2, i: -1, open: false, closing: false, zoom: false, fit: null, x: 0, y: 0, s: 1, r: 0, tx: 0, ty: 0, ts: 1, tr: 0, u: .5, v: .5, rad: 22, closeAt: 0 };
+
+function fitRect(p) {
+  const pad = Math.min(innerWidth, innerHeight) * .04;
+  const s = Math.min((innerWidth - pad * 2) / p.w, (innerHeight - pad * 2) / p.h);
+  const w = p.w * s, h = p.h * s;
+  return { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2, w, h };
+}
+function zoomK(p, fr) { return clamp(p.w / (fr.w * (devicePixelRatio || 1)), 2, Math.max(2, p.w / fr.w)); }
+function sizeV(p) {
+  V.K = zoomK(p, V.fit);
+  vimg.style.width = (V.fit.w * V.K) + 'px';
+  vimg.style.height = (V.fit.h * V.K) + 'px';
+}
+/* where the print sits on screen now, as top-left, scale and turn of the fitted viewer image */
+function cardPose(c) {
+  const s = c.st, f = D / (D - s.z);
+  const cx = W / 2 + (s.x - W / 2) * f, cy = H / 2 + (s.y - H / 2) * f;
+  const sc = s.w * s.s * f / V.fit.w;
+  return { x: cx - V.fit.w * sc / 2, y: cy - V.fit.h * sc / 2, s: sc, r: s.rz };
+}
+function jumpTo(c) {
+  scrollTo({ top: c.focusT * H, behavior: 'instant' });
+  S = scrollY;
+  layout(S / H);
+}
+
+function openViewer(i) {
+  const c = cards[i];
+  if (!c) return;
+  if (!reduce && !c.st.vis) jumpTo(c);
+  V.i = i; V.open = true; V.closing = false; V.zoom = false;
+  c.h = 0;
+  V.fit = fitRect(c.p);
+  sizeV(c.p);
+  vimg.src = c.p.mid;
+  vimg.alt = NAMES[c.p.cat];
+  if (reduce) {
+    V.x = V.tx = V.fit.x; V.y = V.ty = V.fit.y; V.s = V.ts = 1; V.r = V.tr = 0;
+  } else {
+    const q = cardPose(c);
+    V.x = q.x; V.y = q.y; V.s = q.s; V.r = q.r;
+    V.tx = V.fit.x; V.ty = V.fit.y; V.ts = 1; V.tr = 0;
+  }
+  if (!G) c.el.style.visibility = 'hidden';
+  viewer.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  const full = new Image();
+  full.src = c.p.src;
+  full.decode().then(() => { if (V.i === i && V.open) vimg.src = c.p.src; }).catch(() => {});
+}
+
+function closeViewer() {
+  if (!V.open) return;
+  V.open = false; V.closing = true; V.zoom = false; V.closeAt = performance.now();
+  viewer.classList.remove('open', 'zoom');
+  viewer.classList.add('closing');
+  closeTarget();
+  if (reduce) { V.x = V.tx; V.y = V.ty; V.s = V.ts; V.r = V.tr; }
+}
+function closeTarget() {
+  const c = cards[V.i];
+  if (reduce || !c.st.vis) {
+    const r = c.el.getBoundingClientRect();
+    V.tx = r.left; V.ty = r.top; V.ts = r.width / V.fit.w; V.tr = 0;
+    return;
+  }
+  const q = cardPose(c);
+  V.tx = q.x; V.ty = q.y; V.ts = q.s; V.tr = q.r;
+}
+
+function zoomTarget() {
+  const p = cards[V.i].p, fr = V.fit;
+  const k = zoomK(p, fr);
+  const w = fr.w * k, h = fr.h * k;
+  V.ts = k;
+  V.tx = w > innerWidth ? (innerWidth - w) * V.u : (innerWidth - w) / 2;
+  V.ty = h > innerHeight ? (innerHeight - h) * V.v : (innerHeight - h) / 2;
+}
+
+viewer.addEventListener('click', e => {
+  if (!V.open) return;
+  if (V.zoom) { V.zoom = false; V.tx = V.fit.x; V.ty = V.fit.y; V.ts = 1; viewer.classList.remove('zoom'); return; }
+  if (e.target !== vimg) return closeViewer();
+  V.zoom = true;
+  V.u = e.clientX / innerWidth; V.v = e.clientY / innerHeight;
+  zoomTarget();
+  viewer.classList.add('zoom');
+});
+viewer.addEventListener('pointermove', e => {
+  if (!V.zoom) return;
+  V.u = clamp(e.clientX / innerWidth, 0, 1); V.v = clamp(e.clientY / innerHeight, 0, 1);
+  zoomTarget();
+});
+addEventListener('keydown', e => {
+  if (!V.open) return;
+  if (e.key === 'Escape') closeViewer();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const n = (V.i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length;
+    if (n === V.i) return;
+    cards[V.i].el.style.visibility = '';
+    if (reduce) cards[n].el.scrollIntoView({ block: 'center' }); else jumpTo(cards[n]);
+    openViewer(n);
+  }
+});
+addEventListener('resize', () => {
+  W = innerWidth; H = innerHeight;
+  if (!reduce && scenes.length) layoutTrack();
+  if (!V.open) return;
+  V.fit = fitRect(cards[V.i].p);
+  sizeV(cards[V.i].p);
+  if (V.zoom) zoomTarget(); else { V.tx = V.fit.x; V.ty = V.fit.y; V.ts = 1; }
+});
+
+/* ---------- one loop drives every motion ---------- */
+let S = 0, last = performance.now(), glowOn = 0, glowId = -1;
+
+function layout(t) {
+  for (const c of cards) c.st.vis = false;
+  for (const sc of scenes) SCENES[sc.type](sc, t);
+}
+
+function setGlow(c) {
+  if (!c || c.i === glowId) return;
+  glowId = c.i;
+  const next = glows[1 - glowOn];
+  next.style.backgroundImage = `url("${c.p.glow}")`;
+  next.classList.add('on'); glows[glowOn].classList.remove('on');
+  glowOn = 1 - glowOn;
+}
+
+function viewerFrame(now, dt) {
+  if (!V.open && !V.closing) return;
+  if (V.closing) closeTarget();
+    const k = 1 - Math.exp(-dt * (V.zoom ? 7.5 : 8.5));
+    V.x = lerp(V.x, V.tx, k); V.y = lerp(V.y, V.ty, k); V.s = lerp(V.s, V.ts, k); V.r = lerp(V.r, V.tr, k);
+    V.rad = lerp(V.rad, V.open ? 6 : 22, k);
+    const sc = V.s / V.K, lw = V.fit.w * V.K, lh = V.fit.h * V.K;
+    const cx = V.x + V.fit.w * V.s / 2, cy = V.y + V.fit.h * V.s / 2;
+    vimg.style.transform = `translate(${(cx - lw / 2).toFixed(2)}px, ${(cy - lh / 2).toFixed(2)}px) rotate(${V.r.toFixed(3)}deg) scale(${sc.toFixed(5)})`;
+    vimg.style.borderRadius = (V.rad / sc).toFixed(2) + 'px';
+    const settled = Math.abs(V.x - V.tx) < .6 && Math.abs(V.y - V.ty) < .6 && Math.abs(V.s - V.ts) < .002;
+    if (V.closing && (settled || now - V.closeAt > 1200)) {
+      V.closing = false;
+      viewer.classList.remove('closing');
+      cards[V.i].el.style.visibility = '';
+      document.body.style.overflow = '';
+    }
+}
+
+function calmTick(now) {
+  const dt = clamp((now - last) / 1000, .001, .05); last = now;
+  viewerFrame(now, dt);
+  requestAnimationFrame(calmTick);
+}
+
+function tick(now) {
+  const dt = clamp((now - last) / 1000, .001, .05); last = now;
+  if (!intro.gone && now - intro.at > 2700) intro.dismiss();
+  INTRO = intro.gone ? expo((now - intro.gone - 120) / 2000) : 0;
+
+  const y = scrollY;
+  S = Math.abs(y - S) < .3 ? y : lerp(S, y, 1 - Math.exp(-dt * 9));
+  const t = S / H;
+  layout(t);
+
+  /* hover: find the print under the pointer, ease every print toward its state */
+  const hit = ptr.mouse && ptr.x >= 0 && intro.done && !V.open && !V.closing ? cardAt(ptr.x, ptr.y) : null;
+  hovered = hit ? hit.c : null;
+  const cur = hovered ? 'zoom-in' : '';
+  if (document.documentElement.style.cursor !== cur) document.documentElement.style.cursor = cur;
+  const kf = 1 - Math.exp(-dt * 5), km = 1 - Math.exp(-dt * 9);
+  let best = null, bs = -1;
+  for (const c of cards) {
+    const s = c.st;
+    if (c === hovered) { c.mu = clamp(hit.uv[0], 0, 1); c.mv = clamp(hit.uv[1], 0, 1); }
+    else if (c === focused) { c.mu = .5; c.mv = .42; }
+    const on = c === hovered || c === focused;
+    c.h = lerp(c.h, on ? 1 : 0, kf);
+    c.tx = lerp(c.tx, c === hovered ? (c.mu - .5) * 2 : 0, kf);
+    c.ty = lerp(c.ty, c === hovered ? (c.mv - .5) * 2 : 0, kf);
+    c.cu = lerp(c.cu, c.mu, km); c.cv = lerp(c.cv, c.mv, km);
+    if (!s.vis) continue;
+    s.ry += c.tx * 8; s.rx -= c.ty * 6; s.z += c.h * 40;
+    const sc = s.a * s.b * Math.exp(-((s.x - W / 2) ** 2 + (s.y - H / 2) ** 2) / (H * H * .2));
+    if (sc > bs) { bs = sc; best = c; }
+  }
+  if (bs > .15) setGlow(best);
+
+  placeNames(t);
+
+  /* the word comes back at the very end */
+  if (intro.done) {
+    const back = t > TEND - .35;
+    if (back !== intro.back) { intro.back = back; title.classList.toggle('show', back); title.classList.toggle('gone', !back); }
+  }
+
+  if (G) for (const c of cards) {
+    if (t > c.win[0] - 1.5 && t < c.win[1] + 1.5) wantTex(c);
+    else if (t < c.win[0] - 4 || t > c.win[1] + 4) dropTex(c);
+  }
+
+  viewerFrame(now, dt);
+
+  const order = cards.filter(c => c.st.vis).sort((a, b) => a.st.ord - b.st.ord);
+  if (G) {
+    G.begin();
+    for (const c of order) {
+      if (!c.tex || (V.open || V.closing) && c.i === V.i) continue;
+      const a = c.st.a * smooth((now - c.texAt) / 450);
+      if (a > .002) G.card(c.tex, c.st, c, a);
+    }
+  } else {
+    order.forEach((c, n) => {
+      const s = c.st, el = c.el;
+      if (c.dw !== s.w || c.dh !== s.h) { el.style.width = s.w + 'px'; el.style.height = s.h + 'px'; c.dw = s.w; c.dh = s.h; }
+      el.style.transform = `translate3d(${(s.x - s.w / 2).toFixed(2)}px, ${(s.y - s.h / 2).toFixed(2)}px, ${s.z.toFixed(1)}px) rotateY(${s.ry.toFixed(3)}deg) rotateX(${s.rx.toFixed(3)}deg) rotateZ(${s.rz.toFixed(3)}deg) scale(${s.s.toFixed(4)})`;
+      el.style.opacity = s.a.toFixed(3);
+      el.style.zIndex = n + 1;
+      el.style.borderRadius = s.rad.toFixed(1) + 'px';
+      if (c.img) { c.img.style.transform = `translate3d(${(s.px * 6).toFixed(2)}%, ${(s.py * 6).toFixed(2)}%, 0) scale(${s.k.toFixed(4)})`; c.img.style.filter = s.b < .99 ? `brightness(${s.b.toFixed(3)})` : ''; }
+    });
+    for (const c of cards) if (!c.st.vis && c.el.style.opacity !== '0') c.el.style.opacity = '0';
+  }
+  requestAnimationFrame(tick);
+}
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+fetch('photos.json').then(r => r.json()).then(list => {
+  const photos = (Array.isArray(list) ? list : []).filter(p => p && okPath(p.src) && okPath(p.mid) && okPath(p.glow)
+    && NAMES[p.cat] && Number.isFinite(p.w) && Number.isFinite(p.h) && p.w > 0 && p.h > 0);
+  build(photos);
+  if (reduce) {
+    title.classList.add('show');
+    if (cards[0]) setGlow(cards[0]);
+    requestAnimationFrame(calmTick);
+    return;
+  }
+  scrollTo(0, 0);
+  intro.at = performance.now();
+  if (G) for (const c of cards.slice(0, 4)) wantTex(c);
+  setTimeout(() => title.classList.add('show'), 150);
+  if (cards[0]) setGlow(cards[0]);
+  last = performance.now();
+  requestAnimationFrame(tick);
+}).catch(() => {});
+}
+</script>
+</body>
+</html>
