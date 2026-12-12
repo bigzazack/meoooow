@@ -490,29 +490,33 @@ const SCENES = {
     });
   },
 
+  /* the cylinder: prints stand around an upright drum that turns sideways as you scroll; the front one faces you */
   wheel(sc, t) {
     const n = sc.ids.length;
     const nar = narrow();
-    const [cw, ch] = fit(cards[sc.ids[0]].ar, W * (nar ? .62 : .74), H * (nar ? .5 : .64));
-    const R = nar ? W * 2.6 : Math.max(H, W * .7) * 2.1;
-    const step = cw * 1.14 / R;
+    const [cw, ch] = fit(cards[sc.ids[0]].ar, W * (nar ? .4 : .29), H * (nar ? .4 : .58));
+    const P = Math.max(n, 7), step = 2 * Math.PI / P;
+    const R = cw * 1.12 / (2 * Math.sin(step / 2));
     const u = t - sc.s;
     if (u < -1.1) return;
     const wi = sc.s > 0 ? 1 - inout(-u) : INTRO;
     const e = clamp((u - sc.dur) / 1.1, 0, 1);
-    const pos = clamp(u, 0, sc.dur) / SW + inout(e) * 2.4 - (1 - wi) * 4.5;
-    const cy = H / 2 + R + ein(e) * H * .6 + (1 - wi) * H * .25;
+    const pos = clamp(u, 0, sc.dur) / SW + inout(e) * 1.6 - (1 - wi) * 3;
+    const cy = H / 2 + ein(e) * H * .35 + (1 - wi) * H * .2;
     const stop = Math.round(pos);
     if (wi > .95 && e < .3 && stop >= 0 && stop < n) { const p = EV.get('wheel'); if (p !== undefined && p !== stop) SND.tick(stop > p ? 1 : -1); EV.set('wheel', stop); }
     sc.ids.forEach((id, j) => {
-      const d = j - pos, ad = Math.abs(d), phi = d * step;
-      if (Math.abs(phi) > 1.1 || e >= 1) return;
+      let d = j - pos;
+      d = ((d % P) + P * 1.5) % P - P / 2;
+      const th = d * step, co = Math.cos(th);
+      const face = smooth((co + .12) / .5);
+      if (face <= 0 || e >= 1) return;
       const [w, h] = fit(cards[id].ar, cw, ch);
       put(id, {
-        x: W / 2 + R * Math.sin(phi), y: cy - R * Math.cos(phi), z: -Math.min(ad, 3) * 70,
-        w, h, rz: phi / RAD, ry: clamp(-d * 9, -26, 26), s: 1 - .07 * Math.min(ad, 2),
-        b: 1 - .42 * smooth(ad / 1.6), px: clamp(-d * .8, -1, 1),
-        a: smooth(wi * 1.6 - ad * .12) * (1 - smooth((e - .45) / .55)), ord: sc.idx * 100 + 50 - ad * 10
+        x: W / 2 + R * Math.sin(th), y: cy, z: R * (co - 1) - e * 260,
+        w, h, ry: th / RAD, s: 1 - .12 * e,
+        b: .5 + .5 * co, px: clamp(-Math.sin(th) * 1.2, -1, 1),
+        a: face * smooth(wi * 1.6 - Math.abs(d) * .12) * (1 - smooth((e - .3) / .7)), ord: sc.idx * 100 + 50 + co * 10
       });
     });
   },
