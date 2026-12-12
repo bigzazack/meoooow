@@ -7,10 +7,21 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>meoooow by zack</title>
+<meta name="description" content="xiao huang &amp; xiao hei">
+<meta name="theme-color" content="#050505">
+<meta property="og:type" content="website">
+<meta property="og:title" content="meoooow by zack">
+<meta property="og:description" content="xiao huang &amp; xiao hei">
+<meta property="og:url" content="https://bigzazack.github.io/meoooow/">
+<meta property="og:image" content="https://bigzazack.github.io/meoooow/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="photos.json" as="fetch" crossorigin>
 <style>
 /* VOICE   hushed, gallery-at-night: one word, then only the photos
    IDEA    a scroll-driven film: a wheel of prints you spin by scrolling, then scenes that each move differently
-   PICTURE "meooow" slots away, a giant wheel swings in; below it pairs rise, prints deal, fan, flip, zoom and drift
+   PICTURE "meoooow by zack" slots away, the two cats are introduced, a giant wheel swings in; below it pairs rise, prints deal, fan, flip, gather into a collage and zoom
    COLOUR  near-black room; all colour comes from the photos and their glow
    TYPE    one heavy, tightly set word at the start and the end
    LAYOUT  every print is placed in one 3D space from the scroll position; click any print to inspect it at full resolution */
@@ -27,13 +38,13 @@ img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
 .glow{position:fixed;inset:-15%;background-size:cover;background-position:center;filter:blur(80px) saturate(1.6);opacity:0;transition:opacity 1.6s ease;z-index:0;pointer-events:none}
 .glow.on{opacity:.42}
 
-#cards{position:fixed;inset:0;z-index:10;perspective:1600px;perspective-origin:50% 50%;pointer-events:none;overflow:hidden}
+#cards{position:fixed;inset:0 0 auto 0;height:100vh;z-index:10;perspective:1600px;perspective-origin:50% 50%;pointer-events:none;overflow:hidden}
 .card{position:absolute;left:0;top:0;border-radius:22px;overflow:hidden;opacity:0;transform-origin:50% 50%;will-change:transform,opacity;box-shadow:0 50px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06);background:#111;outline:none}
 .card img{position:absolute;inset:-7%;width:114%;height:114%;object-fit:cover;will-change:transform}
 .gl .card{box-shadow:none;background:transparent}
 .gl .card img{display:none}
 
-#stage{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+#stage{position:fixed;inset:0 0 auto 0;width:100%;height:100vh;z-index:30;pointer-events:none}
 .grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 .title{position:fixed;inset:0;z-index:35;display:grid;place-items:center;margin:0;pointer-events:none;color:#f3ede4;font:800 clamp(72px,17vw,300px)/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -103,6 +114,9 @@ const D = 1600;
 const okPath = s => typeof s === 'string' && /^photos\/[\w.-]+\.jpg$/.test(s);
 const fit = (ar, mw, mh) => { const w = Math.min(mw, mh * ar); return [w, w / ar]; };
 let W = innerWidth, H = innerHeight;
+const coarse = matchMedia('(pointer: coarse)').matches;
+/* the largest a print gets on this screen, in drawn pixels: 1280px images are plenty unless that's big */
+const TIER = (() => { const dpr = Math.min(devicePixelRatio || 1, 2); return Math.min(H * .8, W * .84 / .75) * dpr * 1.2 <= 1400 ? 'sm' : 'mid'; })();
 
 /* the word */
 const WORD = 'meoooow', TILT = [-9, 7, -5, 11, -6, -8, 9];
@@ -138,10 +152,15 @@ function makeGL(cv) {
       vec2 O = uScreen*.5;
       vec2 n = O*w + p.xy - O;
       gl_Position = vec4(n.x/uScreen.x*2. - w, -(n.y/uScreen.y*2. - w), 0., w); }`;
-  const FS = `uniform sampler2D uImg; uniform vec2 uSize, uIO, uM, uDrag; uniform float uS, uZ, uRad, uAlpha, uBright, uH; varying vec2 vLocal;
+  const FS = `uniform sampler2D uImg; uniform vec2 uSize, uIO, uM, uDrag, uSheen; uniform float uS, uZ, uRad, uAlpha, uBright, uH, uShadow, uPad; varying vec2 vLocal;
     vec2 iuv(vec2 l){ return ((l-uIO)/uS-.5)/uZ+.5; }
     float box(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
     void main(){
+      if (uShadow > .5) {
+        float sd = box(vLocal*uSize - uSize*.5, uSize*.5 - uPad, uRad);
+        gl_FragColor = vec4(0., 0., 0., (1. - smoothstep(-uPad*.45, uPad, sd))*uAlpha);
+        return;
+      }
       vec2 px = vLocal*uSize;
       float R = .27*min(uSize.x, uSize.y);
       vec2 d = (vLocal-uM)*uSize;
@@ -152,7 +171,11 @@ function makeGL(cv) {
       vec2 ca = drag*fall*.45 + (l-uM)*.02*fall;
       vec3 c = vec3(texture2D(uImg, iuv(l-ca)).r, texture2D(uImg, iuv(l)).g, texture2D(uImg, iuv(l+ca)).b)*uBright;
       c += uH*.16*exp(-dot(d,d)/(R*R*2.4))*(1.-c);
-      float m = clamp(.5-box(px-uSize*.5, uSize*.5, uRad), 0., 1.)*uAlpha;
+      float dd = box(px-uSize*.5, uSize*.5, uRad);
+      float m = clamp(.5-dd, 0., 1.)*uAlpha;
+      c += smoothstep(-3.2, -.6, dd)*.08*(1.-c);
+      float band = exp(-pow((vLocal.x*.75 + vLocal.y*.55 - .65 + uSheen.x*.85 - uSheen.y*.5)*3.4, 2.));
+      c += band*clamp(length(uSheen), 0., 1.)*.14*(1.-c);
       gl_FragColor = vec4(c*m, m);
     }`;
 
@@ -173,8 +196,8 @@ function makeGL(cv) {
   gl.clearColor(0, 0, 0, 0);
 
   const DPR = Math.min(devicePixelRatio || 1, 2);
-  function size() { cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR); }
-  size(); addEventListener('resize', size);
+  function size() { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.height = H + 'px'; }
+  size();
 
   function begin() {
     gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -189,7 +212,18 @@ function makeGL(cv) {
     gl.uniform2f(u.uM, c.cu, c.cv); gl.uniform2f(u.uDrag, c.mu - c.cu, c.mv - c.cv); gl.uniform1f(u.uH, c.h);
     gl.uniform2f(u.uIO, -.07 + s.px * .0684, -.07 + s.py * .0684); gl.uniform1f(u.uZ, s.k);
     gl.uniform1f(u.uRad, s.rad); gl.uniform1f(u.uAlpha, alpha); gl.uniform1f(u.uBright, s.b);
+    gl.uniform2f(u.uSheen, s.ry / 38, s.rx / 38);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  /* a soft shadow under the print: a blurred rounded rectangle, a little lower and larger */
+  function shadow(s, alpha) {
+    const pad = Math.min(s.w, s.h) * .14;
+    gl.uniform1f(u.uShadow, 1); gl.uniform1f(u.uPad, pad);
+    gl.uniform3f(u.uC, s.x, s.y + s.h * s.s * .045, s.z - 1); gl.uniform2f(u.uSize, s.w + pad * 2, s.h + pad * 2);
+    gl.uniform3f(u.uR, s.rx * RAD, s.ry * RAD, s.rz * RAD); gl.uniform1f(u.uScale, s.s);
+    gl.uniform1f(u.uRad, s.rad + pad * .6); gl.uniform1f(u.uAlpha, alpha * .55);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform1f(u.uShadow, 0);
   }
   function texture(img) {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -202,7 +236,7 @@ function makeGL(cv) {
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     return t;
   }
-  return { begin, card, texture, drop: t => gl.deleteTexture(t) };
+  return { begin, card, shadow, texture, size, drop: t => gl.deleteTexture(t) };
 }
 
 /* ---------- 3D helpers shared by drawing, picking and the viewer ---------- */
@@ -228,8 +262,8 @@ function pick(s, mx, my) {
 }
 
 /* ---------- sound: all made live with Web Audio, no files ----------
-   purr while you pet a print with the cursor, a soft tick per wheel stop, swishes and flaps as prints are dealt and flipped,
-   a little meow when one opens. Browsers only allow sound after the first click, tap or key press. */
+   purr while you pet a print with the cursor (or a finger), a soft tick per wheel stop, swishes and flaps as prints are dealt
+   and flipped. Browsers only allow sound after the first click, tap or key press. */
 const SND = (() => {
   let ctx = null, out = null, purr = null, air = null, muted = false, breath = 0;
   let brown = null, white = null;
@@ -339,52 +373,7 @@ const SND = (() => {
     }
   }
 
-  /* meow: a voice with a rising-then-falling pitch shaped through moving vowel formants (mee-ow), sometimes a short "mrrp" trill */
-  function meow() {
-    if (!ready()) return;
-    const t = ctx.currentTime, trill = Math.random() < .35;
-    const d = trill ? .3 : .52 + Math.random() * .14;
-    const base = (trill ? 470 : 540) * (.9 + Math.random() * .22);
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(base * (trill ? .75 : .82), t);
-    o.frequency.linearRampToValueAtTime(base * (trill ? 1.35 : 1.28), t + d * (trill ? .8 : .38));
-    o.frequency.linearRampToValueAtTime(base * (trill ? 1.2 : .7), t + d);
-    const vib = ctx.createOscillator(); vib.frequency.value = 5.5;
-    const vg = ctx.createGain(); vg.gain.value = base * .018; vib.connect(vg).connect(o.frequency);
-    const voice = ctx.createGain(); voice.gain.value = 1;
-    if (trill) {
-      const r = ctx.createOscillator(); r.frequency.value = 30;
-      const rg = ctx.createGain(); rg.gain.value = .45; r.connect(rg).connect(voice.gain);
-      voice.gain.setValueAtTime(.55, t);
-      r.start(t); r.stop(t + d);
-    }
-    const breathy = ctx.createBufferSource(); breathy.buffer = white;
-    const bg = ctx.createGain(); bg.gain.value = .05;
-    const mix = ctx.createGain();
-    o.connect(voice).connect(mix); breathy.connect(bg).connect(mix);
-    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), f3 = ctx.createBiquadFilter();
-    for (const [f, q] of [[f1, 5], [f2, 7], [f3, 9]]) { f.type = 'bandpass'; f.Q.value = q; }
-    const F = trill ? [[400, 2000, 2900], [650, 1700, 2700], [700, 1500, 2600]] : [[330, 2300, 3000], [900, 1450, 2700], [520, 950, 2500]];
-    [f1, f2, f3].forEach((f, k) => {
-      f.frequency.setValueAtTime(F[0][k], t);
-      f.frequency.linearRampToValueAtTime(F[1][k], t + d * .42);
-      f.frequency.linearRampToValueAtTime(F[2][k], t + d);
-    });
-    const fg = [1, .55, .2].map(v => { const g = ctx.createGain(); g.gain.value = v; return g; });
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(.22, t + .04);
-    env.gain.setValueAtTime(.22, t + d * .7);
-    env.gain.exponentialRampToValueAtTime(.0001, t + d + .08);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(5000, t + .07);
-    [f1, f2, f3].forEach((f, k) => { mix.connect(f); f.connect(fg[k]).connect(env); });
-    env.connect(lp).connect(out);
-    o.start(t); vib.start(t); breathy.start(t, Math.random());
-    o.stop(t + d + .1); vib.stop(t + d + .1); breathy.stop(t + d + .1);
-  }
-
-  return { init, frame, tick, swish, flap, meow, toggle() { muted = !muted; if (purr) { purr.lvl.gain.value = 0; air.g.gain.value = 0; } } };
+  return { init, frame, tick, swish, flap, toggle() { muted = !muted; if (purr) { purr.lvl.gain.value = 0; air.g.gain.value = 0; } } };
 })();
 
 /* fires once each time a value passes a threshold going up */
@@ -416,7 +405,7 @@ function build(photos) {
     }
     deck.append(el);
     const c = { i, p, el, img: el.firstChild, ar: p.w / p.h, st: fresh(), h: 0, tx: 0, ty: 0, mu: .5, mv: .5, cu: .5, cv: .5,
-      tex: null, loading: false, texAt: 0, focusT: 0, win: [0, 0], dw: 0, dh: 0 };
+      tex: null, lo: null, loading: false, texAt: 0, focusT: 0, win: [0, 0], dw: 0, dh: 0 };
     el.addEventListener('click', () => { if (reduce) openViewer(i); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(i); } });
     el.addEventListener('focus', () => { if (!reduce && !V.open) scrollTo({ top: c.focusT * H, behavior: 'smooth' }); });
@@ -440,14 +429,16 @@ function plan() {
   };
   const take = m => rest.splice(0, m);
   if (meet.length) add('meet', meet, 0, .9);
-  const nW = Math.min(9, rest.length);
+  const nW = Math.min(8, rest.length);
   add('wheel', take(nW), (nW - 1) * SW, 1.0);
-  const SEQ = [['rise', 2, 0, 1.15], ['zoom', 1, .5, 1.25], ['deal', 2, 0, 1.2], ['fan', 5, 2.6, .9], ['flip', 2, 0, 1.2], ['zoom', 1, .5, 1.25], ['zoom', 1, .5, 1.25]];
+  const SEQ = [['rise', 2, 0, 1.15], ['zoom', 1, .5, 1.25], ['deal', 2, 0, 1.2], ['fan', 5, 2.6, .9], ['flip', 2, 0, 1.2], ['mosaic', 4, .45, 1.3]];
   for (const [type, m, dur, gap] of SEQ) {
     if (rest.length < m) break;
     add(type, take(m), type === 'fan' ? .85 + (m - 1) * .3 + .55 : dur, gap);
   }
-  if (rest.length) { const m = rest.length; add('drift', take(m), (m - 1) * .58, 0); }
+  /* the end: one last big photo, or a slow drift if there are several left */
+  if (rest.length === 1) add('zoom', take(1), .5, 0);
+  else if (rest.length) { const m = rest.length; add('drift', take(m), (m - 1) * .58, 0); }
   const lastSc = scenes[scenes.length - 1];
   TEND = lastSc.s + lastSc.dur + 1.2;
   if (lastSc.type === 'drift') TEND = lastSc.s + Math.max(...lastSc.ids.map((_, j) => (1.1 + j * .58) / driftSlot(j).sp)) - .15;
@@ -616,6 +607,29 @@ const SCENES = {
     });
   },
 
+  /* collage: four prints fly in from the corners, lock into a grid, then the grid tips back like a table and slides away */
+  mosaic(sc, t) {
+    const u = t - sc.s;
+    if (u < -1.4 || u > sc.dur + 1.25) return;
+    const nar = narrow(), m = sc.ids.length, rows = Math.ceil(m / 2);
+    const [w, h] = fit(cards[sc.ids[0]].ar, W * (nar ? .4 : .2), H * (nar ? .3 : .38));
+    const g = Math.min(W, H) * .024;
+    const e = inout((u - sc.dur) / 1.15);
+    const tilt = e * 50, ct = Math.cos(tilt * RAD), stl = Math.sin(tilt * RAD);
+    const cy = H / 2 - e * H * .5;
+    const FROM = [[-.62, -.58, -26, 32], [.6, -.62, 22, -30], [-.58, .62, 18, 26], [.64, .58, -24, -28]];
+    sc.ids.forEach((id, k) => {
+      const [fx, fy, frz, fry] = FROM[k % 4];
+      const ek = inout((u + 1.3 - k * .13) / 1.05);
+      const gx = ((k % 2) - .5) * (w + g), gy = (((k / 2) | 0) - (rows - 1) / 2) * (h + g);
+      put(id, {
+        x: lerp(W / 2 + fx * W, W / 2 + gx, ek), y: lerp(H / 2 + fy * H, cy + gy * ct, ek), z: lerp(260, gy * stl - e * 120, ek),
+        w, h, rz: lerp(frz, 0, ek), ry: lerp(fry, 0, ek), rx: tilt,
+        b: .68 + .32 * ek - .32 * e, a: smooth(ek * 3) * (1 - smooth((e - .7) / .3)), ord: sc.idx * 100 + k
+      });
+    });
+  },
+
   drift(sc, t) {
     const u = t - sc.s;
     if (u < -1.3) return;
@@ -670,13 +684,19 @@ function placeNames(t) {
 }
 
 /* ---------- pointer: hover bends and tilts the print under it; click opens it ---------- */
-const ptr = { x: -1, y: -1, mouse: false, move: 0, pet: 0 };
+const ptr = { x: -1, y: -1, mouse: false, touch: false, move: 0, pet: 0 };
 let hovered = null, focused = null;
 addEventListener('pointermove', e => {
   if (ptr.x >= 0) ptr.move += Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y);
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.mouse = e.pointerType === 'mouse';
 });
 document.addEventListener('pointerleave', () => { ptr.x = -1; });
+/* touch: the print under your finger bends while you scroll, even though the browser owns the scroll gesture */
+const touchAt = e => { const p = e.touches[0]; if (!p) return; if (ptr.touch) ptr.move += Math.hypot(p.clientX - ptr.x, p.clientY - ptr.y); ptr.x = p.clientX; ptr.y = p.clientY; ptr.touch = true; ptr.mouse = false; };
+addEventListener('touchstart', touchAt, { passive: true });
+addEventListener('touchmove', touchAt, { passive: true });
+addEventListener('touchend', e => { if (!e.touches.length) ptr.touch = false; }, { passive: true });
+addEventListener('touchcancel', () => { ptr.touch = false; }, { passive: true });
 addEventListener('blur', () => { ptr.x = -1; });
 
 function cardAt(x, y) {
@@ -684,7 +704,7 @@ function cardAt(x, y) {
   for (const c of cards) {
     const s = c.st;
     if (!s.vis || s.a < .35 || (V.open || V.closing) && c.i === V.i) continue;
-    if (G && !c.tex) continue;
+    if (G && !c.tex && !c.lo) continue;
     const uv = pick(s, x, y);
     if (!uv || uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue;
     if (s.ord > bo) { bo = s.ord; best = { c, uv }; }
@@ -716,7 +736,8 @@ const intro = { at: 0, gone: 0, done: false, back: false,
     setTimeout(() => { this.done = true; }, 600);
   }
 };
-for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { intro.dismiss(); SND.init(); }, { passive: true });
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => intro.dismiss(), { passive: true });
+for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(ev, () => SND.init(), { passive: true });
 addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) SND.toggle(); });
 
 /* ---------- textures ---------- */
@@ -725,8 +746,14 @@ function wantTex(c) {
   c.loading = true;
   const im = new Image();
   im.decoding = 'async';
-  im.src = c.p.mid;
+  im.src = c.p[TIER] || c.p.mid;
   im.decode().then(() => { c.tex = G.texture(im); c.texAt = performance.now(); }).catch(() => {}).finally(() => { c.loading = false; });
+}
+/* a 48px version, drawn soft and blurry until the real one arrives */
+function wantLo(c) {
+  const im = new Image();
+  im.src = c.p.glow;
+  im.decode().then(() => { c.lo = G.texture(im); }).catch(() => {});
 }
 function dropTex(c) { if (c.tex) { G.drop(c.tex); c.tex = null; } }
 
@@ -761,7 +788,7 @@ function jumpTo(c) {
 function openViewer(i) {
   const c = cards[i];
   if (!c) return;
-  SND.init(); SND.meow();
+  SND.init();
   if (!reduce && !c.st.vis) jumpTo(c);
   V.i = i; V.open = true; V.closing = false; V.zoom = false;
   c.h = 0;
@@ -813,7 +840,7 @@ function zoomTarget() {
 }
 
 viewer.addEventListener('click', e => {
-  if (!V.open) return;
+  if (!V.open || performance.now() - (V.swiped || 0) < 400) return;
   if (V.zoom) { V.zoom = false; V.tx = V.fit.x; V.ty = V.fit.y; V.ts = 1; viewer.classList.remove('zoom'); return; }
   if (e.target !== vimg) return closeViewer();
   V.zoom = true;
@@ -826,20 +853,54 @@ viewer.addEventListener('pointermove', e => {
   V.u = clamp(e.clientX / innerWidth, 0, 1); V.v = clamp(e.clientY / innerHeight, 0, 1);
   zoomTarget();
 });
+/* next/previous follow the order photos appear on the page */
+function step(dir) {
+  const seq = scenes.length ? scenes.flatMap(sc => sc.ids) : cards.map(c => c.i);
+  const at = seq.indexOf(V.i);
+  const n = seq[(at + dir + seq.length) % seq.length];
+  if (n === V.i) return;
+  cards[V.i].el.style.visibility = '';
+  if (reduce) cards[n].el.scrollIntoView({ block: 'center' }); else jumpTo(cards[n]);
+  openViewer(n);
+}
 addEventListener('keydown', e => {
   if (!V.open) return;
   if (e.key === 'Escape') closeViewer();
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-    const n = (V.i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length;
-    if (n === V.i) return;
-    cards[V.i].el.style.visibility = '';
-    if (reduce) cards[n].el.scrollIntoView({ block: 'center' }); else jumpTo(cards[n]);
-    openViewer(n);
-  }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') step(e.key === 'ArrowRight' ? 1 : -1);
 });
+const sw = { id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: false };
+viewer.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !V.open || V.zoom) return;
+  Object.assign(sw, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false });
+});
+viewer.addEventListener('pointermove', e => {
+  if (e.pointerId !== sw.id) return;
+  sw.dx = e.clientX - sw.x; sw.dy = e.clientY - sw.y;
+  if (Math.hypot(sw.dx, sw.dy) > 10) sw.moved = true;
+  if (!sw.moved) return;
+  const down = Math.max(0, sw.dy), k = 1 - clamp(down / H, 0, .35) * .6;
+  V.ts = k; V.tx = V.fit.x + sw.dx + V.fit.w * (1 - k) / 2; V.ty = V.fit.y + down + V.fit.h * (1 - k) / 2;
+});
+const swEnd = e => {
+  if (e.pointerId !== sw.id) return;
+  sw.id = -1;
+  if (!sw.moved) return;
+  V.swiped = performance.now();
+  if (Math.abs(sw.dx) > 60 && Math.abs(sw.dx) > Math.abs(sw.dy)) step(sw.dx < 0 ? 1 : -1);
+  else if (sw.dy > 90) closeViewer();
+  else { V.tx = V.fit.x; V.ty = V.fit.y; V.ts = 1; }
+};
+viewer.addEventListener('pointerup', swEnd);
+viewer.addEventListener('pointercancel', swEnd);
+viewer.addEventListener('wheel', e => { if (V.open && !V.zoom && Math.abs(e.deltaY) > 12) closeViewer(); }, { passive: true });
 addEventListener('resize', () => {
-  W = innerWidth; H = innerHeight;
-  if (!reduce && scenes.length) layoutTrack();
+  const nw = innerWidth, nh = innerHeight;
+  /* on phones the address bar sliding in and out changes the height a little: ignore that */
+  if (nw === W && (nh === H || (coarse && Math.abs(nh - H) < 160))) return;
+  const t = S / H;
+  W = nw; H = nh;
+  if (G) G.size();
+  if (!reduce && scenes.length) { deck.style.height = H + 'px'; layoutTrack(); scrollTo(0, t * H); S = scrollY; }
   if (!V.open) return;
   V.fit = fitRect(cards[V.i].p);
   sizeV(cards[V.i].p);
@@ -847,7 +908,7 @@ addEventListener('resize', () => {
 });
 
 /* ---------- one loop drives every motion ---------- */
-let S = 0, last = performance.now(), glowOn = 0, glowId = -1;
+let S = 0, VEL = 0, last = performance.now(), glowOn = 0, glowId = -1;
 
 function layout(t) {
   for (const c of cards) c.st.vis = false;
@@ -890,18 +951,19 @@ function calmTick(now) {
 
 function tick(now) {
   const dt = clamp((now - last) / 1000, .001, .05); last = now;
-  if (!intro.gone && now - intro.at > 2700) intro.dismiss();
+  if (!intro.gone && now - intro.at > 2700 && (!G || now - intro.at > 7000 || (scenes[0] && scenes[0].ids.slice(0, 2).every(id => cards[id].tex)))) intro.dismiss();
   INTRO = intro.gone ? expo((now - intro.gone - 120) / 2000) : 0;
 
   const y = scrollY, S0 = S;
   S = Math.abs(y - S) < .3 ? y : lerp(S, y, 1 - Math.exp(-dt * 9));
   const t = S / H;
+  VEL = lerp(VEL, (S - S0) / H / dt, 1 - Math.exp(-dt * 6));
   layout(t);
 
   /* hover: find the print under the pointer, ease every print toward its state */
-  const hit = ptr.mouse && ptr.x >= 0 && intro.done && !V.open && !V.closing ? cardAt(ptr.x, ptr.y) : null;
+  const hit = (ptr.mouse || ptr.touch) && ptr.x >= 0 && intro.done && !V.open && !V.closing ? cardAt(ptr.x, ptr.y) : null;
   hovered = hit ? hit.c : null;
-  const cur = hovered ? 'zoom-in' : '';
+  const cur = hovered && ptr.mouse ? 'zoom-in' : '';
   if (document.documentElement.style.cursor !== cur) document.documentElement.style.cursor = cur;
   const kf = 1 - Math.exp(-dt * 5), km = 1 - Math.exp(-dt * 9);
   let best = null, bs = -1;
@@ -915,6 +977,10 @@ function tick(now) {
     c.ty = lerp(c.ty, c === hovered ? (c.mv - .5) * 2 : 0, kf);
     c.cu = lerp(c.cu, c.mu, km); c.cv = lerp(c.cv, c.mv, km);
     if (!s.vis) continue;
+    const ph = c.i * 1.93;
+    s.y += Math.sin(now * .0009 + ph) * H * .0035;
+    s.rz += Math.sin(now * .0007 + ph * 1.3) * .3;
+    s.rx += clamp(VEL * 3.5, -8, 8);
     s.ry += c.tx * 8; s.rx -= c.ty * 6; s.z += c.h * 40;
     const sc = s.a * s.b * Math.exp(-((s.x - W / 2) ** 2 + (s.y - H / 2) ** 2) / (H * H * .2));
     if (sc > bs) { bs = sc; best = c; }
@@ -945,9 +1011,13 @@ function tick(now) {
   if (G) {
     G.begin();
     for (const c of order) {
-      if (!c.tex || (V.open || V.closing) && c.i === V.i) continue;
-      const a = c.st.a * smooth((now - c.texAt) / 450);
-      if (a > .002) G.card(c.tex, c.st, c, a);
+      if ((!c.tex && !c.lo) || (V.open || V.closing) && c.i === V.i) continue;
+      const a = c.st.a * (c.lo ? 1 : smooth((now - c.texAt) / 450));
+      if (a < .002) continue;
+      const f = c.tex ? smooth((now - c.texAt) / 650) : 0;
+      G.shadow(c.st, a);
+      if (c.lo && f < 1) G.card(c.lo, c.st, c, a);
+      if (c.tex) G.card(c.tex, c.st, c, c.lo ? a * f : a);
     }
   } else {
     order.forEach((c, n) => {
@@ -967,7 +1037,7 @@ function tick(now) {
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 fetch('photos.json').then(r => r.json()).then(list => {
   const photos = (Array.isArray(list) ? list : []).filter(p => p && okPath(p.src) && okPath(p.mid) && okPath(p.glow)
-    && NAMES[p.cat] && Number.isFinite(p.w) && Number.isFinite(p.h) && p.w > 0 && p.h > 0);
+    && (p.sm === undefined || okPath(p.sm)) && NAMES[p.cat] && Number.isFinite(p.w) && Number.isFinite(p.h) && p.w > 0 && p.h > 0);
   build(photos);
   if (reduce) {
     title.classList.add('show');
@@ -977,7 +1047,12 @@ fetch('photos.json').then(r => r.json()).then(list => {
   }
   scrollTo(0, 0);
   intro.at = performance.now();
-  if (G) for (const c of cards.slice(0, 4)) wantTex(c);
+  if (G) {
+    const first = scenes[0] ? scenes[0].ids.slice(0, 3) : [];
+    for (const id of first) wantTex(cards[id]);
+    for (const c of cards) wantLo(c);
+  }
+  if (!reduce) deck.style.height = H + 'px';
   setTimeout(() => title.classList.add('show'), 150);
   if (cards[0]) setGlow(cards[0]);
   last = performance.now();

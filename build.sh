@@ -32,10 +32,11 @@ for f in "$src"/*.{jpg,jpeg,png,webp,heic,heif}; do
   fi
   stem="${name%.jpg}"
   magick "$out/$name" -resize '2560x2560>' -quality 92 "$out/$stem-2560.jpg" 2>/dev/null
+  magick "$out/$name" -resize '1280x1280>' -quality 88 "$out/$stem-1280.jpg" 2>/dev/null
   magick "$out/$name" -resize '48x48' -quality 70 "$out/$stem-glow.jpg" 2>/dev/null
   read -r w h < <(magick identify -format '%w %h\n' "$out/$name" 2>/dev/null)
   [[ $n -gt 1 ]] && json+=","
-  json+=$'\n'"  {\"src\":\"photos/$name\",\"mid\":\"photos/$stem-2560.jpg\",\"glow\":\"photos/$stem-glow.jpg\",\"w\":$w,\"h\":$h,\"cat\":\"$cat\"$intro}"
+  json+=$'\n'"  {\"src\":\"photos/$name\",\"mid\":\"photos/$stem-2560.jpg\",\"sm\":\"photos/$stem-1280.jpg\",\"glow\":\"photos/$stem-glow.jpg\",\"w\":$w,\"h\":$h,\"cat\":\"$cat\"$intro}"
 done
 json+=$'\n'"]"
 printf '%s\n' "$json" > "$here/photos.json"
