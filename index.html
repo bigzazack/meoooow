@@ -291,11 +291,15 @@ const SND = (() => {
     breath = (breath + dt / 2.3) % 1;
     const exhale = breath < .58;
     const env = exhale ? Math.sin(breath / .58 * Math.PI) : .55 * Math.sin((breath - .58) / .42 * Math.PI);
+    /* each frame re-arms the levels and schedules a fade to silence, so sound dies away by itself if frames stop arriving */
+    for (const g of [purr.lvl.gain, air.g.gain]) { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); }
     purr.lvl.gain.setTargetAtTime(pet * (.25 + .75 * env) * .9, t, .06);
+    purr.lvl.gain.setTargetAtTime(0, t + .3, .15);
     purr.lfo.frequency.setTargetAtTime(exhale ? 25 : 28, t, .1);
     purr.bp.frequency.setTargetAtTime(exhale ? 115 : 140, t, .2);
     const sv = clamp(Math.abs(speed) / 3, 0, 1);
     air.g.gain.setTargetAtTime(sv * sv * .07, t, .08);
+    air.g.gain.setTargetAtTime(0, t + .3, .12);
     air.f.frequency.setTargetAtTime(500 + sv * 900, t, .1);
   }
 
